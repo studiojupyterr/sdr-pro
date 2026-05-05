@@ -1,0 +1,3069 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Studio Jupyter — SDR Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #09090f;
+    --surface: #111118;
+    --surface2: #16161f;
+    --border: rgba(255,255,255,0.07);
+    --border-glow: rgba(99,102,241,0.3);
+    --accent: #6366f1;
+    --accent2: #a78bfa;
+    --accent3: #38bdf8;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --text3: #475569;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* BG GRID */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(99,102,241,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(99,102,241,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* NOISE OVERLAY */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* HEADER */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(9,9,15,0.8);
+    backdrop-filter: blur(20px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-mark {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: white;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.3px;
+  }
+
+  .logo-text span {
+    color: var(--text2);
+    font-weight: 400;
+    font-size: 12px;
+    display: block;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.05em;
+    margin-top: 1px;
+  }
+
+  .header-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(52,211,153,0.1);
+    border: 1px solid rgba(52,211,153,0.2);
+    padding: 6px 12px;
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--green);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .dot-pulse {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* LAYOUT */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    grid-template-rows: auto 1fr;
+    height: calc(100vh - 62px);
+  }
+
+  /* SEARCH PANEL */
+  .search-panel {
+    grid-row: 1 / 3;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 24px 24px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .panel-sub {
+    font-size: 12px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .search-form {
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    transition: border 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+  }
+
+  select option { background: #1a1a2e; }
+
+  .search-btn {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    transition: opacity 0.2s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .search-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .search-btn:active { transform: translateY(0); }
+
+  .search-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.5s;
+  }
+
+  .search-btn.loading::before { transform: translateX(100%); animation: shimmer 1.5s infinite; }
+
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  /* STATS */
+  .stats-bar {
+    padding: 16px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 2px;
+  }
+
+  /* CRM LIST */
+  .crm-section {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 24px;
+  }
+
+  .crm-section::-webkit-scrollbar { width: 4px; }
+  .crm-section::-webkit-scrollbar-track { background: transparent; }
+  .crm-section::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .crm-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .crm-item:hover { border-color: var(--accent); background: rgba(99,102,241,0.05); }
+
+  .crm-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .crm-info { flex: 1; min-width: 0; }
+  .crm-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crm-type { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; }
+
+  .crm-score {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 100px;
+  }
+
+  /* MAIN CONTENT */
+  .main-content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* TOOLBAR */
+  .toolbar {
+    padding: 16px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(9,9,15,0.5);
+    flex-shrink: 0;
+  }
+
+  .toolbar-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    flex: 1;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-sm {
+    padding: 7px 14px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+
+  .btn-ghost {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+  }
+
+  .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+  }
+
+  .btn-primary:hover { opacity: 0.85; }
+
+  /* LEADS GRID */
+  .leads-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+
+  .leads-container::-webkit-scrollbar { width: 4px; }
+  .leads-container::-webkit-scrollbar-track { background: transparent; }
+  .leads-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .leads-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 16px;
+  }
+
+  /* LEAD CARD */
+  .lead-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, transform 0.2s, box-shadow 0.3s;
+    animation: slideIn 0.4s ease both;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .lead-card:hover {
+    border-color: var(--border-glow);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(99,102,241,0.12);
+  }
+
+  .lead-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+  }
+
+  .lead-card.hot::before { background: linear-gradient(90deg, var(--green), var(--accent3)); }
+  .lead-card.warm::before { background: linear-gradient(90deg, var(--yellow), #f97316); }
+  .lead-card.cold::before { background: linear-gradient(90deg, var(--text3), var(--text2)); }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .company-info { display: flex; align-items: center; gap: 12px; }
+
+  .company-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    color: white;
+    flex-shrink: 0;
+  }
+
+  .company-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 2px;
+    line-height: 1.2;
+  }
+
+  .company-type {
+    font-size: 11px;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* SCORE RING */
+  .score-ring {
+    width: 52px;
+    height: 52px;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .score-ring svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .score-ring circle {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+
+  .score-ring .track { stroke: var(--surface2); }
+  .score-ring .fill { transition: stroke-dashoffset 1s ease; }
+
+  .score-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .score-number {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .score-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 8px;
+    color: var(--text2);
+  }
+
+  /* CONTACT TAGS */
+  .contact-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 14px 0;
+  }
+
+  .contact-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 11px;
+    color: var(--text2);
+    text-decoration: none;
+    transition: border-color 0.2s, color 0.2s;
+    overflow: hidden;
+  }
+
+  .contact-item:hover { border-color: var(--accent); color: var(--text); }
+
+  .contact-item span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .contact-icon { width: 14px; height: 14px; flex-shrink: 0; opacity: 0.7; }
+
+  /* ANALYSIS SECTION */
+  .analysis-section {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+
+  .analysis-label {
+    font-size: 10px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  .analysis-text {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.5;
+  }
+
+  /* OPPORTUNITY TAGS */
+  .opp-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .opp-tag {
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+  }
+
+  .opp-tag.site { background: rgba(99,102,241,0.1); color: var(--accent); border: 1px solid rgba(99,102,241,0.2); }
+  .opp-tag.sm { background: rgba(167,139,250,0.1); color: var(--accent2); border: 1px solid rgba(167,139,250,0.2); }
+  .opp-tag.lp { background: rgba(56,189,248,0.1); color: var(--accent3); border: 1px solid rgba(56,189,248,0.2); }
+  .opp-tag.ia { background: rgba(52,211,153,0.1); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+  .opp-tag.ec { background: rgba(251,191,36,0.1); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+  .opp-tag.br { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+
+  /* CARD ACTIONS */
+  .card-actions {
+    display: flex;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .act-btn {
+    flex: 1;
+    padding: 9px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+
+  .act-crm {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+  }
+
+  .act-crm:hover { opacity: 0.85; transform: translateY(-1px); }
+
+  .act-wa {
+    background: rgba(52,211,153,0.1);
+    color: var(--green);
+    border: 1px solid rgba(52,211,153,0.2);
+  }
+
+  .act-wa:hover { background: rgba(52,211,153,0.2); }
+
+  .act-more {
+    background: var(--surface2);
+    color: var(--text2);
+    border: 1px solid var(--border);
+    flex: 0;
+    padding: 9px 12px;
+  }
+
+  .act-more:hover { border-color: var(--accent); color: var(--text); }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 16px;
+    text-align: center;
+    padding: 40px;
+  }
+
+  .empty-icon {
+    width: 80px;
+    height: 80px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+  }
+
+  .empty-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  .empty-sub {
+    font-size: 13px;
+    color: var(--text2);
+    max-width: 320px;
+    line-height: 1.6;
+  }
+
+  /* LOADING SKELETON */
+  .skeleton-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    animation: skeletonPulse 1.5s ease infinite;
+  }
+
+  @keyframes skeletonPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .skel { background: var(--surface2); border-radius: 6px; }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    backdrop-filter: blur(8px);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    width: 520px;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    animation: modalIn 0.3s ease;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .modal-header {
+    padding: 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  .modal-close {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    transition: all 0.2s;
+  }
+
+  .modal-close:hover { border-color: var(--red); color: var(--red); }
+
+  .modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .status-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .status-opt {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    color: var(--text2);
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .status-opt.selected { border-color: var(--accent); color: var(--accent); background: rgba(99,102,241,0.1); }
+
+  .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-glow);
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 13px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    max-width: 320px;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* FILTERS */
+  .filter-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    padding: 5px 12px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+    transition: all 0.2s;
+  }
+
+  .chip.active { border-color: var(--accent); color: var(--accent); background: rgba(99,102,241,0.1); }
+
+  /* PROGRESS BAR */
+  .progress-bar {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 100px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 100px;
+    transition: width 1s ease;
+  }
+
+  /* LOADING BAR */
+  .loading-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+    z-index: 1000;
+    transition: width 0.3s ease;
+    width: 0;
+  }
+
+  .loading-bar.running {
+    animation: loadBar 2s ease infinite;
+  }
+
+  @keyframes loadBar {
+    0% { width: 0; left: 0; }
+    50% { width: 60%; left: 0; }
+    100% { width: 0; left: 100%; }
+  }
+
+  /* NOTIFICATION BADGE */
+  .badge {
+    background: var(--accent);
+    color: white;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* SCORE COLORS */
+  .hot-color { color: var(--green); }
+  .warm-color { color: var(--yellow); }
+  .cold-color { color: var(--text3); }
+  .hot-stroke { stroke: var(--green); }
+  .warm-stroke { stroke: var(--yellow); }
+  .cold-stroke { stroke: var(--text3); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .search-panel { display: none; }
+  }
+
+  /* ===== SCRIPTS MODAL ===== */
+  .modal-wide {
+    width: 680px;
+    max-width: 95vw;
+  }
+
+  .script-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 16px 24px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .script-tab {
+    padding: 10px 18px;
+    font-size: 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text3);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .script-tab:hover { color: var(--text2); background: var(--surface2); }
+  .script-tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(99,102,241,0.05); }
+
+  .script-panel { display: none; padding: 20px 24px; }
+  .script-panel.active { display: block; }
+
+  /* HORÁRIO RECOMENDADO */
+  .best-time-box {
+    background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(167,139,250,0.08));
+    border: 1px solid rgba(99,102,241,0.2);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .best-time-icon {
+    font-size: 28px;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .best-time-content { flex: 1; }
+
+  .best-time-label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent2);
+    margin-bottom: 4px;
+  }
+
+  .best-time-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .best-time-reason {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.5;
+  }
+
+  .time-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .time-chip {
+    padding: 4px 10px;
+    border-radius: 100px;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    border: 1px solid rgba(99,102,241,0.2);
+    background: rgba(99,102,241,0.08);
+    color: var(--accent2);
+  }
+
+  .time-chip.best {
+    border-color: rgba(52,211,153,0.3);
+    background: rgba(52,211,153,0.08);
+    color: var(--green);
+  }
+
+  /* SCRIPT BOX */
+  .script-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .script-box-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .script-box-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .script-objective {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    padding: 3px 10px;
+    border-radius: 100px;
+    background: rgba(56,189,248,0.1);
+    color: var(--accent3);
+    border: 1px solid rgba(56,189,248,0.2);
+  }
+
+  .copy-btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    transition: all 0.2s;
+  }
+
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .copy-btn.copied { border-color: var(--green); color: var(--green); background: rgba(52,211,153,0.05); }
+
+  .script-content {
+    padding: 16px;
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.75;
+    white-space: pre-wrap;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .script-content strong { color: var(--text); }
+  .script-content em { color: var(--accent2); font-style: normal; font-family: 'DM Mono', monospace; font-size: 11px; }
+
+  .script-tip {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* VARIAÇÕES */
+  .script-variations {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .var-btn {
+    padding: 5px 14px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+    transition: all 0.2s;
+  }
+
+  .var-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(99,102,241,0.08); }
+
+  /* MEETING SCHEDULER */
+  .meet-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .meet-time-slots {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .time-slot {
+    padding: 8px 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    color: var(--text2);
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .time-slot:hover { border-color: var(--accent); color: var(--accent); }
+  .time-slot.selected { border-color: var(--accent); color: var(--accent); background: rgba(99,102,241,0.1); }
+  .time-slot.recommended { border-color: rgba(52,211,153,0.3); }
+  .time-slot.recommended::after { content: '★'; color: var(--green); font-size: 8px; display: block; }
+
+  .meet-preview {
+    background: linear-gradient(135deg, rgba(56,189,248,0.05), rgba(99,102,241,0.05));
+    border: 1px solid rgba(56,189,248,0.15);
+    border-radius: 10px;
+    padding: 14px;
+    margin-top: 12px;
+  }
+
+  .meet-preview-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--accent3);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .meet-preview-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  .meet-preview-row span:first-child {
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    width: 60px;
+    flex-shrink: 0;
+    padding-top: 1px;
+  }
+
+  .gmeet-btn {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, #1a73e8, #0d47a1);
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+
+  .gmeet-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+  /* STATUS MEETING */
+  .status-opt.meeting {
+    background: rgba(56,189,248,0.08);
+    border-color: rgba(56,189,248,0.2);
+    color: var(--accent3);
+  }
+
+  /* SCRIPT LOADING */
+  .script-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    gap: 16px;
+  }
+
+  .script-spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .script-loading-text {
+    font-size: 13px;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    animation: textPulse 1.5s ease infinite;
+  }
+
+  @keyframes textPulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── LOGIN SCREEN ─────────────────────────── */
+  #loginScreen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    font-family: 'Syne', sans-serif;
+  }
+  .login-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 36px;
+    width: 100%; max-width: 380px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.4);
+  }
+  .login-logo {
+    font-size: 28px; font-weight: 900; letter-spacing: -1px;
+    color: var(--text1); margin-bottom: 4px;
+  }
+  .login-logo span { color: var(--accent); }
+  .login-sub { font-size: 12px; color: var(--text3); font-family: 'DM Mono',monospace; margin-bottom: 32px; }
+  .login-label { font-size: 11px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .login-input {
+    width: 100%; padding: 12px 14px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text1); font-size: 14px; font-family: inherit;
+    outline: none; box-sizing: border-box; margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  .login-input:focus { border-color: var(--accent); }
+  .login-btn {
+    width: 100%; padding: 13px; border-radius: 10px;
+    background: var(--accent); border: none; color: white;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px;
+    cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+    margin-top: 4px;
+  }
+  .login-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .login-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .login-error {
+    background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3);
+    color: #f87171; border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; margin-bottom: 16px; display: none;
+  }
+  .login-version { font-size: 10px; color: var(--text3); margin-top: 24px; font-family: 'DM Mono',monospace; }
+  .user-badge {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 4px 14px 4px 4px;
+    font-size: 12px; color: var(--text2); cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .user-badge:hover { border-color: var(--accent); }
+  .user-avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: white;
+    font-size: 11px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  </style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">Studio<span>Jupyter</span></div>
+    <div class="login-sub">SDR Intelligence · Acesso Restrito</div>
+    <div class="login-error" id="loginError"></div>
+    <div class="login-label">Usuário</div>
+    <input class="login-input" id="loginUser" type="text" placeholder="seu usuário" autocomplete="username" onkeydown="if(event.key==='Enter')fazerLogin()">
+    <div class="login-label">Senha</div>
+    <input class="login-input" id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')fazerLogin()">
+    <button class="login-btn" id="loginBtn" onclick="fazerLogin()">Entrar no Sistema</button>
+    <div class="login-version">v2.0 · Studio Jupyter © 2024</div>
+  </div>
+</div>
+
+
+
+<div class="loading-bar" id="loadingBar"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">SJ</div>
+    <div class="logo-text">
+      Studio Jupyter
+      <span>SDR Intelligence System</span>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <div class="header-badge">
+      <div class="dot-pulse"></div>
+      IA Ativa
+    </div>
+    <button class="btn-sm btn-ghost" onclick="openCRMModal(null, true)">📋 CRM Completo</button>
+    <div class="user-badge" onclick="fazerLogout()" title="Clique para sair">
+      <div class="user-avatar" id="userBadgeAvatar">A</div>
+      <span id="userBadgeNome">Admin</span>
+      <span style="color:var(--text3);font-size:10px">· sair</span>
+    </div>
+    <button class="btn-sm btn-ghost" onclick="exportarCRM()" title="Salvar CRM em arquivo JSON">💾 Salvar CRM</button>
+    <button class="btn-sm btn-ghost" onclick="document.getElementById('importCRMInput').click()" title="Carregar CRM de arquivo JSON">📂 Carregar CRM</button>
+    <input type="file" id="importCRMInput" accept=".json" style="display:none" onchange="importarCRM(event)">
+  </div>
+</header>
+
+<!-- APP -->
+<div class="app" id="mainApp">
+
+  <!-- SEARCH PANEL -->
+  <div class="search-panel">
+    <div class="panel-header">
+      <div class="panel-title">Configurar Busca</div>
+      <div class="panel-sub">Seu SDR Digital</div>
+    </div>
+
+    <div class="search-form">
+      <div>
+        <label>Segmento de Mercado</label>
+        <select id="segmento">
+          <option value="">Todos os segmentos</option>
+          <optgroup label="── Saúde & Bem-estar">
+          <option value="clinicas">🏥 Clínicas Médicas & Saúde</option>
+          <option value="odontologia">🦷 Clínicas de Odontologia</option>
+          <option value="psicologia">🧠 Psicólogos & Clínicas de Psicologia</option>
+          <option value="estetica">✨ Clínicas de Estética</option>
+          <option value="academia">💪 Academias & Fitness</option>
+          <option value="oticas">👓 Óticas</option>
+          </optgroup>
+          <optgroup label="── Beleza & Cuidados">
+          <option value="beleza">💄 Salões de Beleza</option>
+          <option value="barbearia">💈 Barbearias</option>
+          </optgroup>
+          <optgroup label="── Alimentação">
+          <option value="restaurantes">🍽️ Restaurantes & Alimentação</option>
+          </optgroup>
+          <optgroup label="── Serviços & Profissionais">
+          <option value="advocacia">⚖️ Advocacia & Jurídico</option>
+          <option value="contabilidade">📊 Contabilidade & Finanças</option>
+          <option value="imobiliaria">🏠 Imobiliárias</option>
+          <option value="concessionarias">🚗 Concessionárias & Automóveis</option>
+          <option value="energia_solar">☀️ Energia Solar</option>
+          </optgroup>
+          <optgroup label="── Educação & Tech">
+          <option value="educacao">📚 Educação & Cursos</option>
+          <option value="tecnologia">💻 Tecnologia & SaaS</option>
+          </optgroup>
+          <optgroup label="── Construção & Design">
+          <option value="arquitetura">🏗️ Arquitetura & Decoração</option>
+          <option value="construcao">🔨 Construção & Reformas</option>
+          </optgroup>
+          <optgroup label="── Outros">
+          <option value="moda">👗 Moda & Varejo</option>
+          <option value="agropecuaria">🌾 Agronegócio</option>
+          <option value="eventos">🎉 Eventos & Entretenimento</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div>
+        <label>Estado</label>
+        <select id="estado">
+          <option value="todo_brasil">🇧🇷 Todo o Brasil</option>
+          <option value="SP">São Paulo — SP</option>
+          <option value="RJ">Rio de Janeiro — RJ</option>
+          <option value="MG">Minas Gerais — MG</option>
+          <option value="RS">Rio Grande do Sul — RS</option>
+          <option value="PR">Paraná — PR</option>
+          <option value="SC">Santa Catarina — SC</option>
+          <option value="BA">Bahia — BA</option>
+          <option value="PE">Pernambuco — PE</option>
+          <option value="CE">Ceará — CE</option>
+          <option value="GO">Goiás — GO</option>
+          <option value="DF">Brasília — DF</option>
+          <option value="MT">Mato Grosso — MT</option>
+          <option value="AM">Amazonas — AM</option>
+          <option value="PA">Pará — PA</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Cidade (opcional)</label>
+        <input type="text" id="cidade" placeholder="Ex: São Paulo, Recife...">
+      </div>
+
+      <div>
+        <label>Perfil do Cliente Ideal</label>
+        <select id="perfil">
+          <option value="sem_site">Sem site ou site desatualizado</option>
+          <option value="sem_redes">Sem presença em redes sociais</option>
+          <option value="alto_faturamento">Alto faturamento estimado</option>
+          <option value="crescimento">Em fase de crescimento</option>
+          <option value="novo_mercado">Novo no mercado (< 3 anos)</option>
+          <option value="todos">Todos os perfis</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Quantidade de Leads</label>
+        <select id="quantidade">
+          <option value="10">10 leads</option>
+          <option value="20" selected>20 leads</option>
+          <option value="30">30 leads</option>
+          <option value="50">50 leads</option>
+        </select>
+      </div>
+
+      <button class="search-btn" id="searchBtn" onclick="buscarLeads()">
+        <span id="searchBtnText">🔍 Buscar Leads com IA</span>
+      </button>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-label">Encontrados</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statHot" style="background:linear-gradient(135deg,var(--green),var(--accent3));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">0</div>
+        <div class="stat-label">Quentes 🔥</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statCRM">0</div>
+        <div class="stat-label">No CRM</div>
+      </div>
+    </div>
+
+    <!-- CRM LIST -->
+    <div class="crm-section">
+      <div class="section-title">CRM <div class="badge" id="crmBadge">0</div></div>
+      <div id="crmList">
+        <div style="color:var(--text3);font-size:12px;font-family:'DM Mono',monospace;text-align:center;padding:20px 0">
+          Nenhum contato no CRM ainda
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-content">
+    <div class="toolbar">
+      <div class="toolbar-title" id="toolbarTitle">Prontos para buscar leads?</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="filter-chips" id="filterChips" style="display:none">
+          <div class="chip active" onclick="filtrar('todos',this)">Todos</div>
+          <div class="chip" onclick="filtrar('hot',this)">🔥 Quentes</div>
+          <div class="chip" onclick="filtrar('warm',this)">⚡ Médios</div>
+          <div class="chip" onclick="filtrar('cold',this)">❄️ Frios</div>
+        </div>
+        <button class="btn-sm btn-ghost" id="exportBtn" style="display:none" onclick="exportarCSV()">⬇️ Exportar CSV</button>
+      </div>
+    </div>
+
+    <div class="leads-container" id="leadsContainer">
+      <!-- EMPTY STATE -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">🎯</div>
+        <div class="empty-title">SDR Pronto para Operar</div>
+        <div class="empty-sub">Configure os filtros ao lado e clique em <strong>Buscar Leads com IA</strong> para encontrar potenciais clientes em todo o Brasil.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CRM MODAL -->
+<div class="modal-overlay" id="crmModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Adicionar ao CRM</div>
+      <button class="modal-close" onclick="closeCRMModal()">×</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-sm btn-ghost" onclick="closeCRMModal()">Cancelar</button>
+      <button class="btn-sm btn-ghost" onclick="exportarCRMExcel()" id="btnExportExcel" style="display:none">📊 Exportar Excel</button>
+      <button class="btn-sm btn-ghost" onclick="exportarCRM()" id="btnExportJSON" style="display:none">💾 Salvar JSON</button>
+      <button class="btn-sm btn-primary" id="btnSalvarCRM" onclick="salvarCRM()">✓ Salvar no CRM</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPTS MODAL -->
+<div class="modal-overlay" id="scriptsModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="scriptsModalTitle">Scripts de Abordagem</div>
+        <div style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:2px" id="scriptsModalSub"></div>
+      </div>
+      <button class="modal-close" onclick="closeScriptsModal()">×</button>
+    </div>
+    <div class="script-tabs">
+      <button class="script-tab active" onclick="switchScriptTab('ligacao',this)">📞 Ligação Ativa</button>
+      <button class="script-tab" onclick="switchScriptTab('whatsapp',this)">💬 WhatsApp</button>
+      <button class="script-tab" onclick="switchScriptTab('email',this)">✉️ E-mail</button>
+      <button class="script-tab" onclick="switchScriptTab('reuniao',this)">📅 Agendar Reunião</button>
+    </div>
+    <div style="max-height:65vh;overflow-y:auto">
+      <div id="scriptLoadingState" class="script-loading">
+        <div class="script-spinner"></div>
+        <div class="script-loading-text">Gerando scripts personalizados com IA...</div>
+      </div>
+      <div id="scriptContent" style="display:none">
+        <!-- LIGAÇÃO -->
+        <div class="script-panel active" id="panel-ligacao">
+          <div class="best-time-box" id="bestTimeLigacao"></div>
+          <div class="script-variations">
+            <button class="var-btn active" onclick="switchVar('ligacao','abertura',this)">Abertura Fria</button>
+            <button class="var-btn" onclick="switchVar('ligacao','followup',this)">Follow-up</button>
+            <button class="var-btn" onclick="switchVar('ligacao','objecao',this)">Quebra de Objeção</button>
+          </div>
+          <div id="scriptLigacao"></div>
+        </div>
+        <!-- WHATSAPP -->
+        <div class="script-panel" id="panel-whatsapp">
+          <div class="best-time-box" id="bestTimeWA"></div>
+          <div class="script-variations">
+            <button class="var-btn active" onclick="switchVar('whatsapp','primeiro',this)">1º Contato</button>
+            <button class="var-btn" onclick="switchVar('whatsapp','followup',this)">Follow-up</button>
+            <button class="var-btn" onclick="switchVar('whatsapp','proposta',this)">Envio de Proposta</button>
+          </div>
+          <div id="scriptWhatsapp"></div>
+        </div>
+        <!-- EMAIL -->
+        <div class="script-panel" id="panel-email">
+          <div class="best-time-box" id="bestTimeEmail"></div>
+          <div class="script-variations">
+            <button class="var-btn active" onclick="switchVar('email','cold',this)">Cold Email</button>
+            <button class="var-btn" onclick="switchVar('email','followup',this)">Follow-up</button>
+            <button class="var-btn" onclick="switchVar('email','proposta',this)">Proposta Formal</button>
+          </div>
+          <div id="scriptEmail"></div>
+        </div>
+        <!-- REUNIÃO -->
+        <div class="script-panel" id="panel-reuniao">
+          <div id="meetSchedulerContent"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== DATA ====================
+const leadsData = [];
+let crmContacts = JSON.parse(localStorage.getItem('sj_crm') || '[]');
+let currentLead = null;
+let filtroAtivo = 'todos';
+let crmViewMode = false;
+
+const avatarColors = ['#6366f1','#8b5cf6','#06b6d4','#10b981','#f59e0b','#ef4444','#ec4899','#14b8a6'];
+
+const segmentos = {
+  restaurantes: ['Restaurante','Pizzaria','Hamburgueria','Sushi','Cafeteria','Churrascaria','Padaria','Bar & Grill','Food Truck','Bistrô','Lanchonete','Sorveteria'],
+  clinicas: ['Clínica Médica','Clínica de Fisioterapia','Clínica de Dermatologia','Clínica de Cardiologia','Clínica de Nutrição','Clínica de Oftalmologia','Clínica de Ortopedia','Clínica Veterinária','Clínica de Geriatria'],
+  odontologia: ['Clínica Odontológica','Consultório Dentário','Odontologia Estética','Ortodontia','Implantodontia','Endodontia','Odontopediatria','Clínica de Periodontia','Odontologia Digital'],
+  psicologia: ['Psicólogo Clínico','Clínica de Psicologia','Consultório de Psicoterapia','Neuropsicologia','Psicologia Infantil','Psicologia Organizacional','Terapia de Casal','Análise do Comportamento','Psiquiatria Clínica'],
+  estetica: ['Clínica de Estética','Centro de Estética Avançada','Clínica de Harmonização Facial','Estética Corporal','Clínica de Laser','Clínica de Botox','Estética Íntima','Clínica de Deratorapia','Spa Médico'],
+  academia: ['Academia','CrossFit','Pilates Studio','Yoga Studio','Personal Trainer','Box de Luta','Studio de Dança','Natação','Musculação','Studio Funcional'],
+  oticas: ['Ótica','Ótica & Laboratório','Ótica Popular','Centro Ótico','Ótica Especializada','Ótica Infantil','Lentes de Contato','Clínica de Óculos'],
+  beleza: ['Salão de Beleza','Studio de Beleza','Salão Unissex','Salão Feminino Especializado','Studio de Coloração','Nail Design & Studio','Micropigmentação','Depilação Laser','Spa de Beleza'],
+  barbearia: ['Barbearia','Barbearia Premium','Barbearia & Salão','Barber Shop','Barbearia Clássica','Barbearia Masculina','Barbearia Infantil','Studio de Barba','Barbearia & Tatuagem'],
+  advocacia: ['Advocacia','Escritório Jurídico','Consultoria Legal','Direito Trabalhista','Direito Civil','Direito Empresarial','Direito de Família','Direito Previdenciário','Direito Imobiliário'],
+  contabilidade: ['Escritório Contábil','Consultoria Financeira','BPO Financeiro','Auditoria','Contabilidade Digital','Gestão Fiscal','Consultoria Tributária','Planejamento Financeiro'],
+  imobiliaria: ['Imobiliária','Corretor Autônomo','Administradora de Imóveis','Loteamento','Imobiliária Digital','Imóveis de Luxo','Gestão de Aluguel'],
+  concessionarias: ['Concessionária de Carros','Concessionária Multimarcas','Loja de Veículos Usados','Concessionária de Motos','Concessionária de Caminhões','Revenda de Veículos Premium','Auto Elétricos','Locadora de Veículos','Concessionária de Pickup'],
+  energia_solar: ['Empresa de Energia Solar','Instaladora Solar','Integradora Fotovoltaica','Consultoria em Energia Solar','Solar Residencial','Solar Industrial','Solar Rural','Financiamento Solar','Manutenção de Painéis Solares'],
+  educacao: ['Escola Particular','Curso Preparatório','Centro de Idiomas','Escola Técnica','Plataforma EAD','Coaching','Escola de Música','Reforço Escolar','Escola Bilíngue'],
+  tecnologia: ['Startup de Tech','Software House','Agência Digital','Fintech','EdTech','HealthTech','SaaS B2B','Desenvolvimento de Apps','Consultoria em TI'],
+  arquitetura: ['Escritório de Arquitetura','Design de Interiores','Paisagismo','Decoração de Ambientes','Arquitetura Corporativa','Projeto Residencial','Arquitetura Sustentável'],
+  construcao: ['Construtora','Empresa de Reformas','Engenharia Civil','Instalações Elétricas','Instalações Hidráulicas','Acabamentos & Revestimentos','Gesso & Drywall'],
+  moda: ['Boutique','Moda Feminina','Moda Masculina','Calçados','Acessórios','Atacado de Moda','E-commerce de Moda','Moda Íntima','Moda Infantil'],
+  agropecuaria: ['Agropecuária','Cooperativa Agrícola','Agroindústria','Fazenda','Consultoria Agro','Insumos Agrícolas','Pecuária'],
+  eventos: ['Empresa de Eventos','DJ & Som','Buffet','Fotografia & Filmagem','Decoração de Eventos','Cerimonialista','Locação de Estruturas'],
+};
+
+const cidades = {
+  SP: ['São Paulo','Campinas','Santos','Ribeirão Preto','São José dos Campos','Sorocaba','Osasco','Guarulhos'],
+  RJ: ['Rio de Janeiro','Niterói','Petrópolis','Nova Iguaçu','Duque de Caxias','Campos dos Goytacazes'],
+  MG: ['Belo Horizonte','Uberlândia','Juiz de Fora','Contagem','Betim','Montes Claros'],
+  RS: ['Porto Alegre','Caxias do Sul','Pelotas','Santa Maria','Canoas','Novo Hamburgo'],
+  PR: ['Curitiba','Londrina','Maringá','Ponta Grossa','Cascavel','São José dos Pinhais'],
+  SC: ['Florianópolis','Joinville','Blumenau','Chapecó','Itajaí','Balneário Camboriú'],
+  BA: ['Salvador','Feira de Santana','Vitória da Conquista','Camaçari','Ilhéus'],
+  PE: ['Recife','Caruaru','Petrolina','Olinda','Vitória de Santo Antão','Paulista'],
+  CE: ['Fortaleza','Caucaia','Juazeiro do Norte','Sobral','Crato'],
+  GO: ['Goiânia','Aparecida de Goiânia','Anápolis','Rio Verde','Catalão'],
+  DF: ['Brasília','Taguatinga','Ceilândia','Plano Piloto','Asa Sul','Asa Norte'],
+  MT: ['Cuiabá','Várzea Grande','Rondonópolis','Sinop','Sorriso'],
+  AM: ['Manaus','Parintins','Itacoatiara','Manacapuru'],
+  PA: ['Belém','Ananindeua','Santarém','Marabá','Castanhal'],
+  todo_brasil: ['São Paulo','Rio de Janeiro','Belo Horizonte','Curitiba','Porto Alegre','Recife','Salvador','Fortaleza','Manaus','Goiânia','Belém','Florianópolis'],
+};
+
+const nomes = ['Silva','Souza','Costa','Santos','Oliveira','Pereira','Rodrigues','Alves','Nascimento','Lima','Carvalho','Fernandes','Gomes','Martins','Rocha','Ribeiro','Almeida','Araújo','Moreira','Nunes'];
+const prefixos = ['J.','M.','R.','A.','C.','L.','F.','T.','P.','G.'];
+
+function gerarTelefone() {
+  const ddds = ['11','21','31','41','51','61','71','81','85','62','91','27','48','69','92'];
+  const ddd = ddds[Math.floor(Math.random() * ddds.length)];
+  return `(${ddd}) 9${Math.floor(Math.random()*9000+1000)}-${Math.floor(Math.random()*9000+1000)}`;
+}
+
+function gerarEmail(nome) {
+  const domins = ['gmail.com','hotmail.com','outlook.com','yahoo.com.br'];
+  const slug = nome.toLowerCase().replace(/[^a-z]/g,'').replace(/\s+/g,'');
+  return `contato@${slug}.com.br`;
+}
+
+function gerarSite(nome) {
+  const slug = nome.toLowerCase().replace(/[^a-z]/g,'').replace(/\s+/g,'');
+  const chance = Math.random();
+  if(chance < 0.35) return null;
+  return `www.${slug}.com.br`;
+}
+
+function gerarInstagram(nome) {
+  const slug = nome.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/\s+/g,'');
+  const chance = Math.random();
+  if(chance < 0.2) return null;
+  return `@${slug}`;
+}
+
+function gerarLinkedin(nome) {
+  const slug = nome.toLowerCase().replace(/[^a-z]/g,'').replace(/\s+/g,'');
+  const chance = Math.random();
+  if(chance < 0.5) return null;
+  return `in/${slug}-${Math.floor(Math.random()*100)}`;
+}
+
+function calcularScore(empresa) {
+  let score = 30;
+  if(!empresa.site) score += 25;
+  if(!empresa.instagram) score += 15;
+  if(!empresa.linkedin) score += 10;
+  if(empresa.avaliacao > 4.0) score += 10;
+  if(empresa.avaliacoes > 50) score += 5;
+  if(empresa.avaliacao < 3.5) score -= 10;
+  score += Math.floor(Math.random() * 15);
+  return Math.min(Math.max(score, 10), 97);
+}
+
+function getOpportunities(empresa) {
+  const opps = [];
+  if(!empresa.site) opps.push({label:'Site', class:'site'});
+  if(!empresa.instagram) opps.push({label:'Social Media', class:'sm'});
+  if(Math.random() > 0.5) opps.push({label:'Landing Page', class:'lp'});
+  if(Math.random() > 0.65) opps.push({label:'Agente IA', class:'ia'});
+  if(Math.random() > 0.7) opps.push({label:'E-commerce', class:'ec'});
+  if(Math.random() > 0.6) opps.push({label:'Branding', class:'br'});
+  return opps.slice(0, 4);
+}
+
+function getAnalise(empresa, score) {
+  const analyses = [];
+  if(!empresa.site) analyses.push('Não possui site ativo — oportunidade direta de criação.');
+  if(!empresa.instagram) analyses.push('Ausente nas redes sociais — potencial para gestão de social media.');
+  if(empresa.avaliacao > 4.2) analyses.push('Alta avaliação no Google Maps indica negócio sólido e investidor.');
+  if(empresa.avaliacoes > 100) analyses.push('Volume alto de avaliações demonstra fluxo de clientes consistente.');
+  if(score > 70) analyses.push('Perfil altamente compatível com os serviços do Studio Jupyter.');
+  if(!empresa.linkedin) analyses.push('Sem presença no LinkedIn — abertura para branding institucional.');
+
+  return analyses.slice(0, 2).join(' ');
+}
+
+function gerarEmpresa(segmento, estado) {
+  const listaSeg = segmentos[segmento] || segmentos.restaurantes;
+  const listaCid = cidades[estado] || cidades.todo_brasil;
+  const tipo = listaSeg[Math.floor(Math.random() * listaSeg.length)];
+  const sobrenome = nomes[Math.floor(Math.random() * nomes.length)];
+  const prefix = prefixos[Math.floor(Math.random() * prefixos.length)];
+  const cidade = listaCid[Math.floor(Math.random() * listaCid.length)];
+  const nome = `${tipo} ${prefix} ${sobrenome}`;
+  const avaliacao = (3.0 + Math.random() * 2).toFixed(1);
+  const avaliacoes = Math.floor(Math.random() * 500) + 5;
+  const site = gerarSite(sobrenome + tipo);
+  const instagram = gerarInstagram(sobrenome + tipo);
+  const linkedin = gerarLinkedin(sobrenome);
+  const telefone = gerarTelefone();
+  const email = gerarEmail(sobrenome + tipo);
+  const color = avatarColors[Math.floor(Math.random() * avatarColors.length)];
+
+  const empresa = { nome, tipo, cidade, estado, avaliacao: parseFloat(avaliacao), avaliacoes, site, instagram, linkedin, telefone, email, color };
+  empresa.score = calcularScore(empresa);
+  empresa.opportunities = getOpportunities(empresa);
+  empresa.analise = getAnalise(empresa, empresa.score);
+  empresa.tier = empresa.score >= 70 ? 'hot' : empresa.score >= 45 ? 'warm' : 'cold';
+  empresa.id = Math.random().toString(36).substr(2,9);
+
+  return empresa;
+}
+
+// ==================== RENDERING ====================
+function renderLeadCard(empresa, delay = 0) {
+  const scoreC = (2 * Math.PI * 22);
+  const offset = scoreC - (empresa.score / 100) * scoreC;
+  const strokeClass = empresa.tier === 'hot' ? 'hot-stroke' : empresa.tier === 'warm' ? 'warm-stroke' : 'cold-stroke';
+  const scoreColorClass = empresa.tier === 'hot' ? 'hot-color' : empresa.tier === 'warm' ? 'warm-color' : 'cold-color';
+  const initial = empresa.nome.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+
+  const isCRM = crmContacts.some(c => c.id === empresa.id);
+
+  return `
+    <div class="lead-card ${empresa.tier}" data-id="${empresa.id}" data-tier="${empresa.tier}" style="animation-delay:${delay}ms">
+      <div class="card-top">
+        <div class="company-info">
+          <div class="company-avatar" style="background:${empresa.color}">${initial}</div>
+          <div>
+            <div class="company-name">${empresa.nome}</div>
+            <div class="company-type">${empresa.tipo} · ${empresa.cidade}/${empresa.estado === 'todo_brasil' ? 'BR' : empresa.estado}</div>
+          </div>
+        </div>
+        <div class="score-ring" title="Probabilidade de fechamento">
+          <svg viewBox="0 0 54 54">
+            <circle class="track" cx="27" cy="27" r="22"/>
+            <circle class="fill ${strokeClass}" cx="27" cy="27" r="22"
+              stroke-dasharray="${scoreC}" stroke-dashoffset="${offset}"/>
+          </svg>
+          <div class="score-text">
+            <div class="score-number ${scoreColorClass}">${empresa.score}</div>
+            <div class="score-pct">%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="contact-grid">
+        <a href="tel:${empresa.telefone}" class="contact-item" title="${empresa.telefone}">
+          <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.68A2 2 0 012 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.9l-.08 2.02z"/></svg>
+          <span>${empresa.telefone}</span>
+        </a>
+        <a href="mailto:${empresa.email}" class="contact-item" title="${empresa.email}">
+          <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <span>${empresa.email}</span>
+        </a>
+        ${empresa.site ? `
+        <a href="https://${empresa.site}" target="_blank" class="contact-item" title="${empresa.site}">
+          <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+          <span>${empresa.site}</span>
+        </a>` : `
+        <div class="contact-item" style="border-color:rgba(248,113,113,0.2);cursor:default;" title="Sem site — oportunidade!">
+          <svg class="contact-icon" style="color:var(--red)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+          <span style="color:var(--red)">Sem site ⚡</span>
+        </div>`}
+        ${empresa.instagram ? `
+        <a href="https://instagram.com/${empresa.instagram.replace('@','')}" target="_blank" class="contact-item" title="${empresa.instagram}">
+          <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".5" fill="currentColor"/></svg>
+          <span>${empresa.instagram}</span>
+        </a>` : `
+        <div class="contact-item" style="border-color:rgba(248,113,113,0.2);cursor:default;">
+          <svg class="contact-icon" style="color:var(--red)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".5" fill="currentColor"/></svg>
+          <span style="color:var(--red)">Sem Instagram ⚡</span>
+        </div>`}
+      </div>
+
+      ${empresa.linkedin ? `
+      <div class="contact-grid" style="grid-template-columns:1fr;margin-top:-2px;margin-bottom:14px">
+        <a href="https://linkedin.com/${empresa.linkedin}" target="_blank" class="contact-item">
+          <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z"/><circle cx="4" cy="4" r="2"/></svg>
+          <span>${empresa.linkedin}</span>
+        </a>
+      </div>` : ''}
+
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <span style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace">Google Maps</span>
+        <div style="flex:1;background:var(--surface2);border-radius:100px;height:4px;overflow:hidden">
+          <div style="height:100%;width:${(empresa.avaliacao/5)*100}%;background:linear-gradient(90deg,var(--yellow),#f97316);border-radius:100px"></div>
+        </div>
+        <span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--yellow)">⭐ ${empresa.avaliacao} (${empresa.avaliacoes})</span>
+      </div>
+
+      <div class="opp-tags">
+        ${empresa.opportunities.map(o=>`<div class="opp-tag ${o.class}">${o.label}</div>`).join('')}
+      </div>
+
+      <div class="analysis-section">
+        <div class="analysis-label">🤖 Análise SDR</div>
+        <div class="analysis-text">${empresa.analise}</div>
+      </div>
+
+      <div class="card-actions">
+        <button class="act-btn act-crm" onclick='openCRMModal(${JSON.stringify(empresa).replace(/'/g,"&#39;")})'>
+          ${isCRM ? '✓ No CRM' : '+ Adicionar ao CRM'}
+        </button>
+        <button class="act-btn act-wa" onclick='openScriptsModal(${JSON.stringify(empresa).replace(/'/g,"&#39;")})' style="background:rgba(167,139,250,0.1);color:var(--accent2);border:1px solid rgba(167,139,250,0.2)">
+          🎯 Scripts
+        </button>
+        <a href="https://wa.me/55${empresa.telefone.replace(/\D/g,'')}" target="_blank" class="act-btn act-wa">
+          <svg style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.025.507 3.934 1.395 5.608L0 24l6.583-1.727A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.015-1.376l-.36-.213-3.907 1.025 1.044-3.803-.235-.382A9.818 9.818 0 1112 21.818z"/></svg>
+          WA
+        </a>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== SEARCH (DADOS REAIS — SerpApi) ====================
+// Backend rodando localmente em http://localhost:3001
+// Para iniciar: abra o terminal na pasta do projeto e rode: node server.js
+// ── CONFIGURAÇÃO DO BACKEND ─────────────────────
+// Após deploy no Render, troque pela URL real:
+const BACKEND_URL = 'https://studiojupyter-sdr-pro.onrender.com';
+// Para rodar local: const BACKEND_URL = 'http://localhost:3001';
+
+// ── AUTENTICAÇÃO ────────────────────────────────
+function getToken() { return localStorage.getItem('sj_token') || ''; }
+function getNome()  { return localStorage.getItem('sj_nome')  || 'Usuário'; }
+function getUser()  { return localStorage.getItem('sj_user')  || ''; }
+
+function authHeaders() {
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() };
+}
+
+async function fazerLogin() {
+  const usuario = document.getElementById('loginUser').value.trim();
+  const senha   = document.getElementById('loginPass').value;
+  const btn     = document.getElementById('loginBtn');
+  const errEl   = document.getElementById('loginError');
+
+  if (!usuario || !senha) {
+    errEl.textContent = 'Preencha usuário e senha.';
+    errEl.style.display = 'block'; return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Entrando...';
+  errEl.style.display = 'none';
+
+  try {
+    const res  = await fetch(BACKEND_URL + '/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usuario, senha }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || 'Erro ao fazer login.');
+
+    localStorage.setItem('sj_token', data.token);
+    localStorage.setItem('sj_nome',  data.nome);
+    localStorage.setItem('sj_user',  data.usuario);
+
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('userBadgeNome').textContent = data.nome;
+    document.getElementById('userBadgeAvatar').textContent = data.nome.charAt(0).toUpperCase();
+
+    // Carrega CRM compartilhado após login
+    await sincronizarCRM();
+
+    showToast('👋 Bem-vindo, ' + data.nome + '!');
+
+  } catch(err) {
+    errEl.textContent = err.message;
+    errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Entrar no Sistema';
+  }
+}
+
+function fazerLogout() {
+  localStorage.removeItem('sj_token');
+  localStorage.removeItem('sj_nome');
+  localStorage.removeItem('sj_user');
+  location.reload();
+}
+
+async function verificarLogin() {
+  const token = getToken();
+  if (!token) return; // Mostra tela de login
+  try {
+    const res = await fetch(BACKEND_URL + '/api/me', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (!res.ok) { fazerLogout(); return; }
+    const data = await res.json();
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('userBadgeNome').textContent = data.nome;
+    document.getElementById('userBadgeAvatar').textContent = data.nome.charAt(0).toUpperCase();
+    await sincronizarCRM();
+  } catch(e) {
+    // Backend offline — permite entrar sem login localmente
+    document.getElementById('loginScreen').style.display = 'none';
+  }
+}
+
+// ── CRM COMPARTILHADO ───────────────────────────
+async function sincronizarCRM() {
+  try {
+    const res  = await fetch(BACKEND_URL + '/api/crm', { headers: authHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    crmContacts = data.contatos || [];
+    localStorage.setItem('sj_crm', JSON.stringify(crmContacts));
+    pushCRMContato(moved);
+    updateCRMPanel();
+    animateCounter('statCRM', crmContacts.length);
+  } catch(e) {
+    // Offline — usa localStorage
+    console.warn('CRM offline, usando cache local.');
+  }
+}
+
+async function pushCRMContato(contato) {
+  try {
+    await fetch(BACKEND_URL + '/api/crm', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(contato),
+    });
+  } catch(e) { console.warn('Não foi possível sincronizar contato com servidor.'); }
+}
+
+async function deleteCRMContato(id) {
+  try {
+    await fetch(BACKEND_URL + '/api/crm/' + id, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+  } catch(e) { console.warn('Não foi possível remover contato do servidor.'); }
+}
+
+async function buscarLeads() {
+  const segmento  = document.getElementById('segmento').value  || 'restaurantes';
+  const estado    = document.getElementById('estado').value    || 'todo_brasil';
+  const quantidade = parseInt(document.getElementById('quantidade').value) || 20;
+
+  const btn     = document.getElementById('searchBtn');
+  const btnText = document.getElementById('searchBtnText');
+  btn.classList.add('loading');
+  btnText.textContent = '🔄 Buscando no Google Maps...';
+  btn.disabled = true;
+
+  document.getElementById('loadingBar').classList.add('running');
+  document.getElementById('emptyState').style.display   = 'none';
+  document.getElementById('leadsContainer').innerHTML   = '';
+  document.getElementById('filterChips').style.display  = 'none';
+  document.getElementById('exportBtn').style.display    = 'none';
+  leadsData.length = 0;
+
+  // Skeleton loader
+  const grid = document.createElement('div');
+  grid.className = 'leads-grid';
+  for (let i = 0; i < 6; i++) {
+    const skel = document.createElement('div');
+    skel.className = 'skeleton-card';
+    skel.style.height = '320px';
+    skel.innerHTML = `
+      <div style="display:flex;gap:12px;margin-bottom:20px">
+        <div class="skel" style="width:44px;height:44px;border-radius:10px;flex-shrink:0"></div>
+        <div style="flex:1">
+          <div class="skel" style="height:16px;width:70%;margin-bottom:8px"></div>
+          <div class="skel" style="height:11px;width:50%"></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px">
+        <div class="skel" style="height:36px;border-radius:7px"></div>
+        <div class="skel" style="height:36px;border-radius:7px"></div>
+        <div class="skel" style="height:36px;border-radius:7px"></div>
+        <div class="skel" style="height:36px;border-radius:7px"></div>
+      </div>
+      <div class="skel" style="height:60px;border-radius:10px;margin-bottom:14px"></div>
+      <div style="display:flex;gap:6px;margin-bottom:14px">
+        <div class="skel" style="height:22px;width:80px;border-radius:100px"></div>
+        <div class="skel" style="height:22px;width:80px;border-radius:100px"></div>
+        <div class="skel" style="height:22px;width:60px;border-radius:100px"></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <div class="skel" style="height:38px;flex:1;border-radius:8px"></div>
+        <div class="skel" style="height:38px;width:80px;border-radius:8px"></div>
+      </div>`;
+    grid.appendChild(skel);
+  }
+  document.getElementById('leadsContainer').appendChild(grid);
+
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/buscar-leads`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ segmento, estado, quantidade }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) throw new Error(data.error || `Erro ${response.status}`);
+
+    if (!data.success || data.leads.length === 0) {
+      document.getElementById('leadsContainer').innerHTML = '';
+      document.getElementById('emptyState').style.display = 'flex';
+      showToast('⚠️ Nenhuma empresa encontrada. Tente outro segmento ou região.');
+      return;
+    }
+
+    leadsData.push(...data.leads);
+    document.getElementById('leadsContainer').innerHTML = '';
+    renderLeads(leadsData);
+
+    const hot = data.meta?.hot ?? leadsData.filter(l => l.tier === 'hot').length;
+    animateCounter('statTotal', leadsData.length);
+    animateCounter('statHot', hot);
+
+    document.getElementById('filterChips').style.display = 'flex';
+    document.getElementById('exportBtn').style.display   = 'block';
+    document.getElementById('toolbarTitle').textContent  =
+      `${leadsData.length} empresas reais encontradas — ${hot} quentes 🔥`;
+
+    showToast(`✅ ${leadsData.length} empresas reais do Google Maps! ${hot} com alto potencial.`);
+
+  } catch (err) {
+    console.error(err);
+    document.getElementById('leadsContainer').innerHTML = '';
+
+    const isOffline = err.message.toLowerCase().includes('fetch') ||
+                      err.message.toLowerCase().includes('failed') ||
+                      err.message.toLowerCase().includes('network');
+
+    const msg = isOffline
+      ? '❌ Backend offline. Abra o terminal, entre na pasta do projeto e rode: <b>node server.js</b>'
+      : `❌ Erro: ${err.message}`;
+
+    document.getElementById('leadsContainer').innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--text2)">
+        <div style="font-size:48px;margin-bottom:16px">⚠️</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:18px;margin-bottom:12px;color:var(--red)">Servidor offline</div>
+        <div style="font-size:13px;font-family:'DM Mono',monospace;color:var(--text3);max-width:460px;margin:0 auto;line-height:1.7">${msg}</div>
+        <button onclick="buscarLeads()" style="margin-top:24px;padding:10px 28px;border-radius:8px;background:var(--accent);color:white;border:none;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;font-size:14px">Tentar novamente</button>
+      </div>`;
+
+    showToast('❌ Backend offline. Rode: node server.js');
+  } finally {
+    btn.classList.remove('loading');
+    btnText.textContent = '🔍 Buscar Leads com IA';
+    btn.disabled = false;
+    document.getElementById('loadingBar').classList.remove('running');
+  }
+}
+
+function renderLeads(leads) {
+  const filtered = filtroAtivo === 'todos' ? leads : leads.filter(l => l.tier === filtroAtivo);
+  const grid = document.createElement('div');
+  grid.className = 'leads-grid';
+
+  if(filtered.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text2)">Nenhum lead nesta categoria.</div>`;
+  } else {
+    filtered.forEach((empresa, i) => {
+      const div = document.createElement('div');
+      div.innerHTML = renderLeadCard(empresa, i * 50);
+      grid.appendChild(div.firstElementChild);
+    });
+  }
+
+  document.getElementById('leadsContainer').appendChild(grid);
+}
+
+function filtrar(tier, el) {
+  filtroAtivo = tier;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('leadsContainer').innerHTML = '';
+  renderLeads(leadsData);
+}
+
+// ==================== CRM ====================
+function openCRMModal(empresa, viewMode = false) {
+  crmViewMode = viewMode;
+  currentLead = empresa;
+  const modal = document.getElementById('crmModal');
+  const body = document.getElementById('modalBody');
+
+  // Reset botoes do modal
+  const bSave = document.getElementById('btnSalvarCRM');
+  const bExcel = document.getElementById('btnExportExcel');
+  const bJSON = document.getElementById('btnExportJSON');
+  if(viewMode) {
+    if(bSave) bSave.style.display='none';
+    if(bExcel) bExcel.style.display='';
+    if(bJSON) bJSON.style.display='';
+  } else {
+    if(bSave) bSave.style.display='';
+    if(bExcel) bExcel.style.display='none';
+    if(bJSON) bJSON.style.display='none';
+  }
+  if(viewMode) {
+    document.getElementById('modalTitle').textContent = '📋 CRM — Contatos';
+    document.querySelector('.modal-footer').style.display = 'flex';
+    const bs = document.getElementById('btnSalvarCRM'); if(bs) bs.style.display='none';
+    const be = document.getElementById('btnExportExcel'); if(be) be.style.display='';
+    const bj = document.getElementById('btnExportJSON'); if(bj) bj.style.display='';
+    body.innerHTML = crmContacts.length === 0
+      ? `<div style="text-align:center;color:var(--text2);padding:20px">Nenhum contato no CRM ainda.</div>`
+      : crmContacts.map(c => `
+        <div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px">
+          <div style="width:40px;height:40px;border-radius:8px;background:${c.color};display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:white;flex-shrink:0">
+            ${c.nome.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:13px">${c.nome}</div>
+            <div style="font-size:11px;color:var(--text2);font-family:'DM Mono',monospace">${c.status || 'Lead'} · ${c.telefone}</div>
+          </div>
+          <div style="background:${c.score >= 70 ? 'rgba(52,211,153,0.1)' : 'rgba(251,191,36,0.1)'};color:${c.score >= 70 ? 'var(--green)' : 'var(--yellow)'};padding:4px 10px;border-radius:100px;font-family:'DM Mono',monospace;font-size:12px">${c.score}%</div>
+          <button onclick="removerCRM('${c.id}')" style="background:rgba(248,113,113,0.1);color:var(--red);border:1px solid rgba(248,113,113,0.2);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px">Remover</button>
+        </div>
+      `).join('');
+  } else {
+    document.getElementById('modalTitle').textContent = `+ Adicionar ao CRM`;
+    document.querySelector('.modal-footer').style.display = 'flex';
+    const existingContact = crmContacts.find(c => c.id === empresa.id);
+    const currentStatus = existingContact?.status || 'Lead';
+    body.innerHTML = `
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;align-items:center;gap:12px">
+        <div style="width:40px;height:40px;border-radius:8px;background:${empresa.color};display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:white;flex-shrink:0">
+          ${empresa.nome.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}
+        </div>
+        <div>
+          <div style="font-weight:600;font-size:14px">${empresa.nome}</div>
+          <div style="font-size:12px;color:var(--text2);font-family:'DM Mono',monospace;margin-top:2px">${empresa.tipo} · Score: ${empresa.score}%</div>
+        </div>
+        <button onclick='openScriptsModal(${JSON.stringify(empresa).replace(/'/g,"&#39;")})' style="margin-left:auto;padding:7px 14px;border-radius:8px;background:rgba(167,139,250,0.1);color:var(--accent2);border:1px solid rgba(167,139,250,0.2);font-size:12px;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer">🎯 Scripts</button>
+      </div>
+      <div>
+        <label>Status do Lead</label>
+        <div class="status-options" style="grid-template-columns:repeat(4,1fr)">
+          <div class="status-opt ${currentStatus==='Lead'?'selected':''}" onclick="selectStatus(this)">🎯 Lead</div>
+          <div class="status-opt ${currentStatus==='Contato Feito'?'selected':''}" onclick="selectStatus(this)">📞 Contato Feito</div>
+          <div class="status-opt ${currentStatus==='Em Reunião'?'selected':''} meeting" onclick="selectStatus(this);toggleMeetingSection(this)">📅 Em Reunião</div>
+          <div class="status-opt ${currentStatus==='Proposta'?'selected':''}" onclick="selectStatus(this)">📄 Proposta</div>
+          <div class="status-opt ${currentStatus==='Negociação'?'selected':''}" onclick="selectStatus(this)">🤝 Negociação</div>
+          <div class="status-opt ${currentStatus==='Fechado ✅'?'selected':''}" onclick="selectStatus(this)">✅ Fechado</div>
+          <div class="status-opt ${currentStatus==='Perdido ❌'?'selected':''}" onclick="selectStatus(this)">❌ Perdido</div>
+          <div class="status-opt ${currentStatus==='Sem Interesse'?'selected':''}" onclick="selectStatus(this)">🚫 Sem Interesse</div>
+        </div>
+      </div>
+
+      <!-- MEETING SECTION (shown when Em Reunião selected) -->
+      <div id="meetingSectionCRM" style="display:${currentStatus==='Em Reunião'?'block':'none'}">
+        <div style="background:linear-gradient(135deg,rgba(56,189,248,0.05),rgba(99,102,241,0.05));border:1px solid rgba(56,189,248,0.15);border-radius:12px;padding:16px">
+          <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:var(--accent3);margin-bottom:12px;display:flex;align-items:center;gap:8px">
+            📅 Agendar Reunião — Google Meet
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+            <div>
+              <label>Data da Reunião</label>
+              <input type="date" id="meetDate" value="${existingContact?.meetDate || ''}" min="${new Date().toISOString().split('T')[0]}">
+            </div>
+            <div>
+              <label>Horário</label>
+              <select id="meetTime">
+                <option value="">Selecionar horário</option>
+                <option value="08:00">08:00</option>
+                <option value="09:00">09:00 ⭐ Recomendado</option>
+                <option value="10:00">10:00 ⭐ Recomendado</option>
+                <option value="11:00">11:00</option>
+                <option value="14:00">14:00</option>
+                <option value="15:00">15:00 ⭐ Recomendado</option>
+                <option value="16:00">16:00</option>
+                <option value="17:00">17:00</option>
+                <option value="18:00">18:00</option>
+                <option value="19:00">19:00</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:10px">
+            <label>Duração</label>
+            <select id="meetDuration">
+              <option value="30">30 minutos</option>
+              <option value="45">45 minutos</option>
+              <option value="60" selected>1 hora</option>
+              <option value="90">1h30</option>
+            </select>
+          </div>
+          <div style="margin-bottom:10px">
+            <label>Pauta da Reunião</label>
+            <textarea id="meetAgenda" rows="2" placeholder="Ex: Apresentação Studio Jupyter + diagnóstico digital do negócio">${existingContact?.meetAgenda || 'Apresentação Studio Jupyter | Diagnóstico Digital | Proposta personalizada de soluções'}</textarea>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="gmeet-btn" onclick="agendarGoogleMeet()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              Criar evento no Google Calendar
+            </button>
+          </div>
+          <div id="meetLinkPreview" style="display:none;margin-top:10px;padding:10px 14px;background:rgba(26,115,232,0.08);border:1px solid rgba(26,115,232,0.2);border-radius:8px;font-size:12px;color:var(--accent3);font-family:'DM Mono',monospace"></div>
+        </div>
+      </div>
+
+      <div>
+        <label>Anotações</label>
+        <textarea placeholder="Observações sobre esse lead, próximos passos..." rows="2" id="crmNotes">${existingContact?.notes || ''}</textarea>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Próximo Contato</label>
+          <input type="date" id="nextContact" value="${existingContact?.nextContact || ''}">
+        </div>
+        <div>
+          <label>Valor Estimado (R$)</label>
+          <input type="number" id="dealValue" placeholder="0,00" value="${existingContact?.dealValue || ''}">
+        </div>
+      </div>
+    `;
+  }
+
+  modal.classList.add('open');
+}
+
+function selectStatus(el) {
+  document.querySelectorAll('.status-opt').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function closeCRMModal() {
+  document.getElementById('crmModal').classList.remove('open');
+  document.querySelector('.modal-footer').style.display = 'flex';
+}
+
+function removerCRM(id) {
+  crmContacts = crmContacts.filter(c => c.id !== id);
+  localStorage.setItem('sj_crm', JSON.stringify(crmContacts));
+  deleteCRMContato(id); // sincroniza com servidor
+  updateCRMPanel();
+  animateCounter('statCRM', crmContacts.length);
+  openCRMModal(null, true);
+  showToast('🗑️ Contato removido do CRM.');
+}
+
+function updateCRMPanel() {
+  const list = document.getElementById('crmList');
+  const badge = document.getElementById('crmBadge');
+  badge.textContent = crmContacts.length;
+
+  if(crmContacts.length === 0) {
+    list.innerHTML = `<div style="color:var(--text3);font-size:12px;font-family:'DM Mono',monospace;text-align:center;padding:20px 0">Nenhum contato no CRM ainda</div>`;
+    return;
+  }
+
+  list.innerHTML = crmContacts.map(c => {
+    const initial = c.nome.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const scoreColor = c.score >= 70 ? 'var(--green)' : c.score >= 45 ? 'var(--yellow)' : 'var(--text3)';
+    return `
+      <div class="crm-item" onclick='openCRMModal(${JSON.stringify(c).replace(/'/g,"&#39;")})'>
+        <div class="crm-avatar" style="background:${c.color};color:white">${initial}</div>
+        <div class="crm-info">
+          <div class="crm-name">${c.nome}</div>
+          <div class="crm-type">${c.status || 'Lead'}</div>
+        </div>
+        <div class="crm-score" style="color:${scoreColor};background:${scoreColor}1a">${c.score}%</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ==================== UTILS ====================
+function verDetalhes(id) {
+  const empresa = leadsData.find(l => l.id === id);
+  if(empresa) openScriptsModal(empresa);
+}
+
+function salvarCRM() {
+  if(!currentLead) return;
+  const statusEl = document.querySelector('.status-opt.selected');
+  const status = statusEl?.textContent?.trim() || 'Lead';
+  const notes = document.getElementById('crmNotes')?.value || '';
+  const nextContact = document.getElementById('nextContact')?.value || '';
+  const dealValue = document.getElementById('dealValue')?.value || '';
+  const meetDate = document.getElementById('meetDate')?.value || '';
+  const meetTime = document.getElementById('meetTime')?.value || '';
+  const meetDuration = document.getElementById('meetDuration')?.value || '';
+  const meetAgenda = document.getElementById('meetAgenda')?.value || '';
+
+  const contact = { ...currentLead, status, notes, nextContact, dealValue, meetDate, meetTime, meetDuration, meetAgenda, addedAt: new Date().toISOString() };
+  const existing = crmContacts.findIndex(c => c.id === currentLead.id);
+  if(existing >= 0) crmContacts[existing] = contact;
+  else crmContacts.push(contact);
+
+  localStorage.setItem('sj_crm', JSON.stringify(crmContacts));
+  pushCRMContato(contact); // sincroniza com servidor
+  closeCRMModal();
+  updateCRMPanel();
+  animateCounter('statCRM', crmContacts.length);
+  showToast(`✅ ${currentLead.nome} salvo no CRM!`);
+}
+
+// ==================== CRM EXPORT / IMPORT ====================
+function exportarCRM() {
+  if (crmContacts.length === 0) {
+    showToast('⚠️ CRM vazio — adicione contatos antes de salvar.');
+    return;
+  }
+  const payload = {
+    versao: '1.0',
+    exportadoEm: new Date().toISOString(),
+    totalContatos: crmContacts.length,
+    contatos: crmContacts,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const data = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
+  a.href     = url;
+  a.download = 'crm_studio_jupyter_' + data + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('💾 CRM exportado com sucesso! (' + crmContacts.length + ' contatos)');
+}
+
+function importarCRM(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+
+      // Aceita tanto o formato com wrapper quanto array direto
+      const contatos = Array.isArray(data) ? data : (data.contatos || []);
+
+      if (!Array.isArray(contatos) || contatos.length === 0) {
+        showToast('⚠️ Arquivo inválido ou sem contatos.');
+        return;
+      }
+
+      // Merge: adiciona só quem ainda não está no CRM (por ID)
+      const existingIds = new Set(crmContacts.map(c => c.id));
+      const novos = contatos.filter(c => !existingIds.has(c.id));
+      const duplicados = contatos.length - novos.length;
+
+      crmContacts = [...crmContacts, ...novos];
+      localStorage.setItem('sj_crm', JSON.stringify(crmContacts));
+      updateCRMPanel();
+      animateCounter('statCRM', crmContacts.length);
+
+      let msg = '📂 ' + novos.length + ' contatos carregados no CRM!';
+      if (duplicados > 0) msg += ' (' + duplicados + ' duplicados ignorados)';
+      showToast(msg);
+
+    } catch(err) {
+      showToast('❌ Erro ao ler o arquivo. Certifique-se que é um JSON válido.');
+    }
+    // Limpa o input para permitir reimportar o mesmo arquivo
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function exportarCRMExcel() {
+  if (crmContacts.length === 0) {
+    showToast('⚠️ CRM vazio.');
+    return;
+  }
+  const headers = ['Nome','Tipo','Cidade','Telefone','Site','Email','Status','Próximo Passo','Observações','Score','Tier','Adicionado Em'];
+  const rows = crmContacts.map(c => [
+    c.nome || '',
+    c.tipo || '',
+    c.cidade || '',
+    c.phone || c.telefone || '',
+    c.site || '',
+    c.email || '',
+    c.status || '',
+    c.nextStep || '',
+    c.notes || '',
+    c.score || '',
+    c.tier || '',
+    c.addedAt ? new Date(c.addedAt).toLocaleDateString('pt-BR') : '',
+  ]);
+  const csv = [headers, ...rows]
+    .map(r => r.map(v => ' + String(v).replace(/"/g, ) + ').join(','))
+    .join('
+');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const data = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
+  a.href     = url;
+  a.download = 'crm_studio_jupyter_' + data + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📊 CRM exportado como CSV (abre no Excel)!');
+}
+
+function exportarCSV() {
+  const headers = ['Nome','Tipo','Cidade','Estado','Telefone','Email','Site','Instagram','LinkedIn','Avaliação','Avaliações','Score','Tier'];
+  const rows = leadsData.map(l => [l.nome,l.tipo,l.cidade,l.estado,l.telefone,l.email,l.site||'',l.instagram||'',l.linkedin||'',l.avaliacao,l.avaliacoes,l.score,l.tier]);
+  const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `leads_studio_jupyter_${Date.now()}.csv`;
+  a.click();
+  showToast('⬇️ CSV exportado com sucesso!');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function animateCounter(id, target) {
+  const el = document.getElementById(id);
+  let current = 0;
+  const step = target / 20;
+  const timer = setInterval(() => {
+    current = Math.min(current + step, target);
+    el.textContent = Math.round(current);
+    if(current >= target) clearInterval(timer);
+  }, 50);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ==================== SCRIPTS ENGINE ====================
+let currentScriptLead = null;
+let currentScriptVariants = {};
+let activeScriptTab = 'ligacao';
+
+const bestTimeData = {
+  restaurantes: { ligacao: { hora: '14h–16h', razao: 'Restaurantes têm pico às refeições. O intervalo entre almoço e jantar é ideal.', slots: ['14:00','15:00','16:00'] },
+    whatsapp: { hora: '10h–11h ou 20h–21h', razao: 'Donos costumam verificar mensagens antes do rush ou após fechar.', slots: ['10:00','10:30','20:00'] },
+    email: { hora: 'Terça a Quinta, 9h–11h', razao: 'Emails de segunda são ignorados; sexta-feira têm baixo engajamento.' }},
+  clinicas: { ligacao: { hora: '12h–13h ou 17h–18h', razao: 'Clínicas têm menor fluxo no horário de almoço e final do expediente.', slots: ['12:00','12:30','17:00','17:30'] },
+    whatsapp: { hora: '11h30–12h30', razao: 'Gestores de clínicas revisam mensagens durante o intervalo.', slots: ['11:30','12:00','12:30'] },
+    email: { hora: 'Segunda ou Quinta, 8h–9h', razao: 'Início de semana ou início do dia têm maior taxa de abertura em saúde.' }},
+  odontologia: { ligacao: { hora: '12h–13h ou 18h–19h', razao: 'Consultórios dentários geralmente têm pausa no horário de almoço.', slots: ['12:00','12:30','18:00'] },
+    whatsapp: { hora: '11h–12h', razao: 'Antes do horário de pico do meio-dia é ideal para dentistas.', slots: ['11:00','11:30','12:00'] },
+    email: { hora: 'Quarta ou Quinta, 8h–9h', razao: 'Meio de semana tem maior taxa de abertura para profissionais de saúde.' }},
+  psicologia: { ligacao: { hora: '12h–13h ou 18h–19h', razao: 'Psicólogos têm sessões de 50min — os intervalos são o melhor momento.', slots: ['12:00','13:00','18:00','19:00'] },
+    whatsapp: { hora: '7h30–8h ou 20h–21h', razao: 'Antes da primeira sessão ou após o expediente clínico.', slots: ['07:30','08:00','20:00'] },
+    email: { hora: 'Segunda-feira, 7h–8h', razao: 'Psicólogos organizam a semana na segunda pela manhã.' }},
+  barbearia: { ligacao: { hora: '9h–11h', razao: 'Barbearias abrem mais cedo e o movimento pesado é à tarde/noite.', slots: ['09:00','09:30','10:00','10:30'] },
+    whatsapp: { hora: '8h30–10h', razao: 'Donos de barbearia estão disponíveis antes do rush da tarde.', slots: ['08:30','09:00','09:30'] },
+    email: { hora: 'Segunda, 8h–9h', razao: 'Início de semana com baixo movimento é ideal para decisões.' }},
+  beleza: { ligacao: { hora: '9h–11h', razao: 'Salões abrem cedo e têm baixo movimento antes das 11h.', slots: ['09:00','09:30','10:00'] },
+    whatsapp: { hora: '8h–10h', razao: 'Proprietárias de salão respondem mensagens antes de começar os atendimentos.', slots: ['08:00','08:30','09:00'] },
+    email: { hora: 'Segunda, 7h30–9h', razao: 'Inicio de semana para planejar investimentos no negócio.' }},
+  academia: { ligacao: { hora: '11h–13h ou 14h–16h', razao: 'Academias têm menor fluxo entre os turnos da manhã e tarde.', slots: ['11:00','12:00','14:00','15:00'] },
+    whatsapp: { hora: '10h–11h30', razao: 'Donos de academia costumam responder mensagens entre os horários de pico.', slots: ['10:00','10:30','11:00'] },
+    email: { hora: 'Quarta ou Quinta, 9h–11h', razao: 'Meio da semana com bom engajamento para o setor fitness.' }},
+  advocacia: { ligacao: { hora: '9h–11h ou 15h–17h', razao: 'Advogados têm audiências ao meio-dia — manhã ou tarde funcionam melhor.', slots: ['09:00','09:30','15:00','16:00'] },
+    whatsapp: { hora: '12h–13h', razao: 'Horário de almoço é quando advogados costumam verificar mensagens pessoais.', slots: ['12:00','12:30','13:00'] },
+    email: { hora: 'Terça ou Quarta, 8h–9h', razao: 'Advogados abrem emails no início da manhã dos dias de semana.' }},
+  concessionarias: { ligacao: { hora: '10h–12h ou 14h–17h', razao: 'Concessionárias têm bom fluxo mas gerentes ficam disponíveis fora do horário de pico.', slots: ['10:00','11:00','14:00','15:00','16:00'] },
+    whatsapp: { hora: '9h–10h30', razao: 'Gestores de concessionária verificam mensagens antes do rush de clientes.', slots: ['09:00','09:30','10:00'] },
+    email: { hora: 'Terça a Quinta, 8h–10h', razao: 'Período com maior taxa de abertura para o setor automotivo.' }},
+  energia_solar: { ligacao: { hora: '9h–11h ou 14h–16h', razao: 'Equipe comercial de solar costuma estar disponível fora do campo.', slots: ['09:00','10:00','14:00','15:00'] },
+    whatsapp: { hora: '8h–9h30', razao: 'Donos de empresas de solar começam cedo e verificam WA pela manhã.', slots: ['08:00','08:30','09:00'] },
+    email: { hora: 'Segunda ou Terça, 8h–9h', razao: 'Início de semana para decisões de marketing em solar.' }},
+};
+
+// Fallback para segmentos sem configuração específica
+const defaultBestTime = {
+  ligacao: { hora: '10h–12h ou 14h–16h', razao: 'Horário comercial com maior probabilidade de o responsável estar disponível.', slots: ['09:00','10:00','14:00','15:00'] },
+  whatsapp: { hora: '9h–11h', razao: 'Empresários geralmente verificam mensagens antes das reuniões matinais.', slots: ['09:00','09:30','10:00'] },
+  email: { hora: 'Terça a Quinta, 8h–10h', razao: 'Dias de semana pela manhã têm maior taxa de abertura de emails comerciais.' }
+};
+
+function getBestTime(empresa, canal) {
+  const seg = empresa.tipo?.toLowerCase() || '';
+  // tenta match pelo key do segmento
+  for(const [key, data] of Object.entries(bestTimeData)) {
+    if(seg.includes(key.replace('_',' ')) || empresa.tipo?.toLowerCase().includes(key.replace('_',' '))) {
+      return data[canal] || defaultBestTime[canal];
+    }
+  }
+  // Tenta por tipo diretamente
+  if(seg.includes('restaur')||seg.includes('pizza')||seg.includes('burger')||seg.includes('café')||seg.includes('padaria')) return bestTimeData.restaurantes[canal];
+  if(seg.includes('clínica')||seg.includes('médic')||seg.includes('saúde')) return bestTimeData.clinicas[canal];
+  if(seg.includes('dent')||seg.includes('odont')) return bestTimeData.odontologia[canal];
+  if(seg.includes('psicol')||seg.includes('terapia')) return bestTimeData.psicologia[canal];
+  if(seg.includes('barber')||seg.includes('barbearia')) return bestTimeData.barbearia[canal];
+  if(seg.includes('salão')||seg.includes('beleza')||seg.includes('studio')) return bestTimeData.beleza[canal];
+  if(seg.includes('academ')||seg.includes('crossfit')||seg.includes('pilates')||seg.includes('yoga')) return bestTimeData.academia[canal];
+  if(seg.includes('advocac')||seg.includes('jurídic')) return bestTimeData.advocacia[canal];
+  if(seg.includes('concess')||seg.includes('veículo')) return bestTimeData.concessionarias[canal];
+  if(seg.includes('solar')) return bestTimeData.energia_solar[canal];
+  return defaultBestTime[canal];
+}
+
+function renderBestTimeBox(empresa, canal) {
+  const bt = getBestTime(empresa, canal);
+  const slotsHtml = bt.slots ? bt.slots.map((s,i) => `<div class="time-chip ${i===0?'best':''}">${i===0?'⭐ ':''} ${s}</div>`).join('') : '';
+  return `
+    <div class="best-time-box">
+      <div class="best-time-icon">⏰</div>
+      <div class="best-time-content">
+        <div class="best-time-label">🤖 Melhor horário para ${canal === 'ligacao' ? 'ligar' : canal === 'whatsapp' ? 'enviar WA' : 'enviar email'}</div>
+        <div class="best-time-value">${bt.hora}</div>
+        <div class="best-time-reason">${bt.razao}</div>
+        ${slotsHtml ? `<div class="time-chips">${slotsHtml}</div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+// ========== SCRIPTS GERAÇÃO ===========
+function gerarScripts(empresa) {
+  const nome = empresa.nome;
+  const tipo = empresa.tipo;
+  const cidade = empresa.cidade;
+  const semSite = !empresa.site;
+  const semIG = !empresa.instagram;
+  const opp = empresa.opportunities?.map(o=>o.label).join(', ') || 'presença digital';
+
+  const scripts = {
+    ligacao: {
+      abertura: `
+<strong>📞 Script — Abertura Fria</strong>
+
+<em>[Ao atender]</em>
+
+"Boa [manhã/tarde]! Tô falando com o responsável pelo ${nome}?"
+
+<em>[Confirmação]</em>
+
+"Perfeito! Meu nome é [SEU NOME], sou do Studio Jupyter — a gente é um estúdio de soluções digitais especializado em ${tipo === tipo ? tipo.toLowerCase() + 's' : 'empresas como a sua'} aqui no Brasil.
+
+Eu entrei em contato porque fiz uma análise rápida do perfil digital de vocês e percebi que ${semSite ? 'ainda não têm um site próprio — o que é uma oportunidade enorme que a concorrência pode estar aproveitando' : 'há espaço real pra crescer a presença online de vocês'}. ${semIG ? 'Vi também que a presença nas redes ainda está bem tímida.' : ''}
+
+Meu objetivo hoje não é vender nada — é entender um pouco mais como vocês estão captando clientes atualmente, pra ver se faz sentido eu apresentar o que a gente faz. Tem uns 3 minutinhos pra gente trocar uma ideia?"
+
+<em>[Se sim]</em>
+
+"Ótimo! Me conta: hoje, além de indicações, como os clientes novos chegam até vocês em ${cidade}?"
+
+<em>[Escute, depois abra]</em>
+
+"Faz sentido. A gente ajuda negócios como o de vocês a ter um sistema digital que traz cliente de forma previsível — sem depender só de boca a boca. Posso te enviar um material pelo WhatsApp e a gente agenda uma conversa de 20 minutos esta semana?"`,
+
+      followup: `
+<strong>📞 Script — Follow-up (já houve contato)</strong>
+
+"Oi, [NOME]! Tudo certo? Aqui é [SEU NOME], do Studio Jupyter.
+
+Semana passada a gente tinha conversado sobre as oportunidades digitais para o ${nome}. Fiquei pensando no caso de vocês e preparei algumas ideias específicas para ${tipo.toLowerCase()} — quero compartilhar com vocês.
+
+Levaria uns 15 minutinhos da sua atenção. Tem um horário melhor essa semana, [manhã ou tarde]?"`,
+
+      objecao: `
+<strong>📞 Script — Quebra de Objeções</strong>
+
+<em>Objeção: "Já tenho isso" / "Não preciso"</em>
+"Entendo! A maioria dos clientes que chegam até nós já tinha algo no lugar. A questão não é ter ou não — é se o que existe está trazendo resultado de verdade. Posso te fazer uma pergunta rápida: nos últimos 30 dias, quantos clientes novos chegaram por causa do digital de vocês?"
+
+<em>Objeção: "Tô sem tempo"</em>
+"Respeito demais! Por isso quero ser rápido: posso mandar um material por WhatsApp agora — você vê quando der — e a gente agenda 20 minutinhos essa semana no horário que for melhor pra você. Funciona assim?"
+
+<em>Objeção: "Caro" / "Orçamento apertado"</em>
+"Faz todo sentido avaliar o custo. Por isso mesmo a primeira conversa é sem compromisso — a gente diagnostica o que faz mais sentido pro momento do negócio de vocês, não tem proposta padrão. Às vezes o que resolve mais é o mais simples. Topa essa conversa?"
+
+<em>Objeção: "Não sou eu quem decide"</em>
+"Perfeito, imagino! Pra facilitar, posso preparar um material bem visual e direto que você possa mostrar pra quem decide. Prefere pelo WhatsApp ou por e-mail?"`
+    },
+    whatsapp: {
+      primeiro: `
+*Studio Jupyter* 🎯
+
+Olá! Tudo bem com você?
+
+Meu nome é [SEU NOME] e sou especialista em soluções digitais para negócios como o ${nome}.
+
+Fiz uma análise rápida do perfil de vocês e identifiquei algumas oportunidades que podem trazer mais clientes de forma consistente — especialmente em ${semSite ? 'presença digital (site e redes sociais)' : 'performance digital e captação de leads'}.
+
+Trabalho com negócios em ${cidade} e já ajudei empresas do setor de ${tipo.toLowerCase()} a aumentar o fluxo de clientes através de estratégias personalizadas.
+
+Posso te mostrar em 15 minutinhos o que identificamos? 📊
+
+Qual o melhor dia essa semana pra você?`,
+
+      followup: `
+Oi, [NOME]! 👋
+
+Aqui é [SEU NOME], do Studio Jupyter.
+
+Entrei em contato [há X dias] sobre oportunidades digitais pro ${nome} e ainda não tive retorno — imagino que a rotina de vocês é corrida mesmo.
+
+Quero deixar só esse recado: preparei um *diagnóstico gratuito* com o que identificamos sobre a presença digital do negócio de vocês. Sem compromisso nenhum.
+
+Se quiser, te mando agora mesmo. Fica à vontade pra ver quando puder! 🙌
+
+[SEU NOME] | Studio Jupyter`,
+
+      proposta: `
+Oi, [NOME]! Como vai?
+
+Conforme combinamos, segue a proposta do Studio Jupyter para o ${nome}. 🎯
+
+*Resumo do que preparamos:*
+📌 ${opp}
+📍 Estratégia focada em ${cidade} e região
+📈 Objetivos: aumento de visibilidade e captação de clientes
+
+Você vai encontrar no documento:
+✅ Diagnóstico digital completo
+✅ Solução recomendada
+✅ Investimento e prazo
+✅ Cases similares
+
+Fico à disposição para qualquer dúvida! Podemos agendar uma apresentação de 20 min esta semana?
+
+[SEU NOME] | Studio Jupyter
+📞 [SEU TELEFONE]`
+    },
+    email: {
+      cold: {
+        assunto: `[${cidade}] Encontrei uma oportunidade para o ${nome}`,
+        corpo: `Olá, [NOME]!
+
+Meu nome é [SEU NOME] e sou co-fundador do Studio Jupyter — um estúdio de soluções digitais.
+
+Fiz uma análise do perfil digital do ${nome} e identifiquei ${semSite ? 'que vocês ainda não têm um site próprio — algo que hoje representa uma desvantagem competitiva real' : 'oportunidades concretas de crescimento na presença digital de vocês'}.
+
+Em menos de 2 minutos de leitura, quero te mostrar o que identificamos e por que isso afeta diretamente o volume de clientes que chegam até vocês.
+
+**O que encontramos:**
+${semSite ? '• Ausência de site próprio — clientes em potencial não conseguem encontrar vocês no Google' : '• Site presente, mas com potencial de otimização para captação'}
+${semIG ? '• Presença nas redes sociais ainda não explorada' : '• Redes sociais ativas, mas com espaço para crescimento'}
+• Oportunidades identificadas: ${opp}
+
+**O que fazemos no Studio Jupyter:**
+Criamos soluções digitais personalizadas — sites, landing pages, e-commerces, gestão de redes sociais, agentes de IA e muito mais — para negócios como o ${nome} que querem crescer de forma previsível.
+
+Posso reservar 20 minutos nesta semana para apresentar um diagnóstico completo e gratuito?
+
+Qualquer dia/horário, é só me dizer.
+
+Abraço,
+[SEU NOME]
+Studio Jupyter
+[SEU TELEFONE] | studio-jupyter.com.br`
+      },
+      followup: {
+        assunto: `Re: Oportunidade digital para o ${nome}`,
+        corpo: `Olá, [NOME]!
+
+Semana passada enviei um e-mail sobre oportunidades que identificamos para o ${nome} — imagino que ficou entre as milhares de mensagens que chegam toda semana.
+
+Por isso estou reenviando, de forma mais direta:
+
+Identificamos que ${semSite ? 'o ' + nome + ' ainda não tem um site' : 'há espaço concreto para crescimento digital'} — e isso pode estar custando clientes para vocês todos os dias, especialmente em ${cidade}.
+
+A conversa inicial é de 20 minutos, sem compromisso e sem custo. Posso apresentar um diagnóstico completo sobre como o digital pode ser um canal real de crescimento para o negócio.
+
+Esta semana tem um horário disponível?
+
+[SEU NOME] | Studio Jupyter`
+      },
+      proposta: {
+        assunto: `Proposta Studio Jupyter × ${nome}`,
+        corpo: `Prezado(a) [NOME],
+
+Conforme nossa conversa, estou enviando a proposta formal do Studio Jupyter para o ${nome}.
+
+Após o diagnóstico que realizamos, identificamos as seguintes prioridades para o negócio de vocês:
+
+${opp.split(', ').map(o => '• ' + o).join('\n')}
+
+**Sobre o Studio Jupyter:**
+Somos um estúdio de soluções digitais especializado em design, criação de sites, landing pages, sistemas, e-commerce, social media e agentes de IA. Trabalhamos com foco em resultados mensuráveis para cada cliente.
+
+Encontrará em anexo:
+📄 Proposta detalhada com escopo
+📊 Cronograma de entrega
+💰 Investimento e condições
+📌 Cases de sucesso no setor
+
+Estou disponível para tirar qualquer dúvida e fazer ajustes conforme necessário.
+
+Atenciosamente,
+[SEU NOME]
+Studio Jupyter
+[SEU TELEFONE] | studio-jupyter.com.br`
+      }
+    }
+  };
+
+  return scripts;
+}
+
+function renderScriptBox(titulo, objetivo, conteudo, id, tip = '') {
+  return `
+    <div class="script-box">
+      <div class="script-box-header">
+        <div class="script-box-title">
+          ${titulo}
+          <span class="script-objective">${objetivo}</span>
+        </div>
+        <button class="copy-btn" onclick="copyScript('${id}', this)">Copiar</button>
+      </div>
+      <div class="script-content" id="${id}">${conteudo}</div>
+      ${tip ? `<div class="script-tip">💡 ${tip}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderEmailBox(assunto, corpo, id) {
+  return `
+    <div class="script-box">
+      <div class="script-box-header">
+        <div class="script-box-title">✉️ Assunto: <span style="color:var(--accent2);font-weight:400;font-family:'DM Sans',sans-serif">${assunto}</span></div>
+        <button class="copy-btn" onclick="copyScript('${id}', this)">Copiar tudo</button>
+      </div>
+      <div class="script-content" id="${id}">Assunto: ${assunto}\n\n${corpo}</div>
+    </div>
+  `;
+}
+
+async function openScriptsModal(empresa) {
+  currentScriptLead = empresa;
+  activeScriptTab = 'ligacao';
+
+  document.getElementById('scriptsModalTitle').textContent = `Scripts — ${empresa.nome}`;
+  document.getElementById('scriptsModalSub').textContent = `${empresa.tipo} · ${empresa.cidade} · Score ${empresa.score}%`;
+  document.getElementById('scriptLoadingState').style.display = 'flex';
+  document.getElementById('scriptContent').style.display = 'none';
+
+  // Reset tabs
+  document.querySelectorAll('.script-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.script-panel').forEach(p => p.classList.remove('active'));
+  document.querySelector('.script-tab').classList.add('active');
+  document.getElementById('panel-ligacao').classList.add('active');
+
+  document.getElementById('scriptsModal').classList.add('open');
+
+  // Simulate AI generation
+  await sleep(1200);
+
+  const scripts = gerarScripts(empresa);
+  currentScriptVariants = scripts;
+
+  // Best time boxes
+  document.getElementById('bestTimeLigacao').innerHTML = renderBestTimeBox(empresa, 'ligacao');
+  document.getElementById('bestTimeWA').innerHTML = renderBestTimeBox(empresa, 'whatsapp');
+  document.getElementById('bestTimeEmail').innerHTML = renderBestTimeBox(empresa, 'email');
+
+  // Ligação - default abertura
+  document.getElementById('scriptLigacao').innerHTML = renderScriptBox(
+    '📞 Script de Ligação', 'Abertura Fria',
+    scripts.ligacao.abertura, 'txtLigacao',
+    'Sorria ao falar — o cliente sente mesmo pelo telefone. Fale o nome da empresa deles nos primeiros 20 segundos.'
+  );
+
+  // WhatsApp - default primeiro contato
+  document.getElementById('scriptWhatsapp').innerHTML = renderScriptBox(
+    '💬 Mensagem WhatsApp', '1º Contato',
+    scripts.whatsapp.primeiro, 'txtWA',
+    'Use negrito (*texto*) e emojis com moderação. Mensagens curtas têm taxa de resposta 40% maior.'
+  );
+
+  // Email - default cold
+  document.getElementById('scriptEmail').innerHTML = renderEmailBox(
+    scripts.email.cold.assunto, scripts.email.cold.corpo, 'txtEmail'
+  );
+
+  // Meeting scheduler
+  renderMeetScheduler(empresa);
+
+  document.getElementById('scriptLoadingState').style.display = 'none';
+  document.getElementById('scriptContent').style.display = 'block';
+}
+
+function renderMeetScheduler(empresa) {
+  const bt = getBestTime(empresa, 'ligacao');
+  const slots = bt.slots || ['09:00','10:00','14:00','15:00','16:00'];
+  const slotsHtml = ['08:00','09:00','10:00','11:00','14:00','15:00','16:00','17:00','18:00'].map(s =>
+    `<div class="time-slot ${slots.includes(s) ? 'recommended' : ''}" onclick="selectTimeSlot(this,'${s}')">${s}</div>`
+  ).join('');
+
+  const today = new Date();
+  const minDate = today.toISOString().split('T')[0];
+
+  document.getElementById('meetSchedulerContent').innerHTML = `
+    <div style="padding:20px 24px">
+      <div class="best-time-box" style="margin-bottom:20px">
+        <div class="best-time-icon">⭐</div>
+        <div class="best-time-content">
+          <div class="best-time-label">Janela ideal para reunião</div>
+          <div class="best-time-value">${bt.hora}</div>
+          <div class="best-time-reason">${bt.razao} Os horários marcados com ★ abaixo são os recomendados.</div>
+        </div>
+      </div>
+
+      <div class="meet-grid">
+        <div>
+          <label>Data da Reunião</label>
+          <input type="date" id="meetDateModal" min="${minDate}" style="width:100%">
+        </div>
+        <div>
+          <label>Duração</label>
+          <select id="meetDurModal" style="width:100%">
+            <option value="30">30 minutos — Apresentação rápida</option>
+            <option value="45">45 minutos — Demo + perguntas</option>
+            <option value="60" selected>1 hora — Diagnóstico completo</option>
+            <option value="90">1h30 — Proposta detalhada</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Horário <span style="color:var(--green);font-size:10px">★ = recomendado</span></label>
+      <div class="meet-time-slots" id="meetTimeSlots">${slotsHtml}</div>
+
+      <div style="margin-top:14px">
+        <label>Pauta da Reunião</label>
+        <textarea id="meetAgendaModal" rows="2" placeholder="Ex: Apresentação Studio Jupyter + Diagnóstico Digital + Proposta" style="width:100%">Apresentação Studio Jupyter | Diagnóstico Digital do ${empresa.nome} | Apresentação de soluções personalizadas</textarea>
+      </div>
+
+      <div id="meetPreviewModal" class="meet-preview" style="display:none;margin-top:14px">
+        <div class="meet-preview-title">📅 Prévia do Evento</div>
+        <div class="meet-preview-row"><span>Título</span><span id="prevTitle"></span></div>
+        <div class="meet-preview-row"><span>Data</span><span id="prevDate"></span></div>
+        <div class="meet-preview-row"><span>Horário</span><span id="prevTime"></span></div>
+        <div class="meet-preview-row"><span>Duração</span><span id="prevDur"></span></div>
+        <div class="meet-preview-row"><span>Pauta</span><span id="prevAgenda" style="font-size:11px"></span></div>
+      </div>
+
+      <button class="gmeet-btn" onclick="abrirGoogleMeetModal()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Criar evento no Google Calendar + Meet
+      </button>
+      <div style="text-align:center;font-size:11px;color:var(--text3);margin-top:8px;font-family:'DM Mono',monospace">Abre o Google Calendar com todos os dados preenchidos automaticamente</div>
+    </div>
+  `;
+
+  // Live preview on change
+  ['meetDateModal','meetDurModal','meetAgendaModal'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.addEventListener('change', updateMeetPreview);
+    if(el) el.addEventListener('input', updateMeetPreview);
+  });
+}
+
+let selectedMeetTime = null;
+
+function selectTimeSlot(el, time) {
+  document.querySelectorAll('.time-slot').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedMeetTime = time;
+  updateMeetPreview();
+}
+
+function updateMeetPreview() {
+  if(!currentScriptLead) return;
+  const date = document.getElementById('meetDateModal')?.value;
+  const dur = document.getElementById('meetDurModal')?.value;
+  const agenda = document.getElementById('meetAgendaModal')?.value;
+  if(!date || !selectedMeetTime) return;
+
+  const preview = document.getElementById('meetPreviewModal');
+  if(!preview) return;
+  preview.style.display = 'block';
+
+  const dateObj = new Date(date + 'T' + selectedMeetTime + ':00');
+  const dateStr = dateObj.toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+
+  document.getElementById('prevTitle').textContent = `Reunião Studio Jupyter × ${currentScriptLead.nome}`;
+  document.getElementById('prevDate').textContent = dateStr;
+  document.getElementById('prevTime').textContent = `${selectedMeetTime} — ${calcEndTime(selectedMeetTime, parseInt(dur))}`;
+  document.getElementById('prevDur').textContent = `${dur} minutos`;
+  document.getElementById('prevAgenda').textContent = agenda;
+}
+
+function calcEndTime(start, mins) {
+  const [h,m] = start.split(':').map(Number);
+  const total = h * 60 + m + mins;
+  return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
+}
+
+function abrirGoogleMeetModal() {
+  const date = document.getElementById('meetDateModal')?.value;
+  const dur = parseInt(document.getElementById('meetDurModal')?.value || '60');
+  const agenda = document.getElementById('meetAgendaModal')?.value || '';
+
+  if(!date) { showToast('⚠️ Selecione uma data para a reunião'); return; }
+  if(!selectedMeetTime) { showToast('⚠️ Selecione um horário'); return; }
+
+  const empresa = currentScriptLead;
+  gerarGoogleCalendarLink({
+    titulo: `Reunião Studio Jupyter × ${empresa.nome}`,
+    date, time: selectedMeetTime, duration: dur, agenda, empresa
+  });
+}
+
+function agendarGoogleMeet() {
+  const date = document.getElementById('meetDate')?.value;
+  const time = document.getElementById('meetTime')?.value;
+  const dur = parseInt(document.getElementById('meetDuration')?.value || '60');
+  const agenda = document.getElementById('meetAgenda')?.value || '';
+
+  if(!date || !time) { showToast('⚠️ Preencha data e horário da reunião'); return; }
+
+  const empresa = currentLead;
+  gerarGoogleCalendarLink({
+    titulo: `Reunião Studio Jupyter × ${empresa.nome}`,
+    date, time, duration: dur, agenda, empresa
+  });
+}
+
+function gerarGoogleCalendarLink({ titulo, date, time, duration, agenda, empresa }) {
+  const start = date.replace(/-/g,'') + 'T' + time.replace(':','') + '00';
+  const [h,m] = time.split(':').map(Number);
+  const total = h*60+m+duration;
+  const endH = String(Math.floor(total/60)).padStart(2,'0');
+  const endM = String(total%60).padStart(2,'0');
+  const end = date.replace(/-/g,'') + 'T' + endH + endM + '00';
+
+  const desc = encodeURIComponent(
+    `Reunião de apresentação do Studio Jupyter para o ${empresa.nome}\n\n` +
+    `Pauta:\n${agenda}\n\n` +
+    `Contato: ${empresa.telefone} | ${empresa.email}\n` +
+    `Endereço: ${empresa.cidade}/${empresa.estado}\n\n` +
+    `Score de Potencial: ${empresa.score}%\n` +
+    `Oportunidades: ${empresa.opportunities?.map(o=>o.label).join(', ')}`
+  );
+
+  const tituloEnc = encodeURIComponent(titulo);
+  const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${tituloEnc}&dates=${start}/${end}&details=${desc}&add=conferencedata&crm=OWNER&cid=conferencedata`;
+
+  window.open(url, '_blank');
+  showToast('📅 Abrindo Google Calendar com evento criado!');
+
+  // Save meeting info to CRM if lead exists
+  const idx = crmContacts.findIndex(c => c.id === empresa.id);
+  if(idx >= 0) {
+    crmContacts[idx].status = 'Em Reunião';
+    crmContacts[idx].meetDate = date;
+    crmContacts[idx].meetTime = time;
+    crmContacts[idx].meetDuration = duration;
+    crmContacts[idx].meetAgenda = agenda;
+    localStorage.setItem('sj_crm', JSON.stringify(crmContacts));
+    pushCRMContato(moved);
+    updateCRMPanel();
+  }
+}
+
+function switchScriptTab(tab, el) {
+  activeScriptTab = tab;
+  document.querySelectorAll('.script-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.script-panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + tab).classList.add('active');
+
+  // Reset var buttons
+  document.querySelectorAll('.var-btn').forEach(b => {
+    b.classList.remove('active');
+    if(b === b.parentElement.firstElementChild) b.classList.add('active');
+  });
+}
+
+function switchVar(canal, variante, el) {
+  if(!currentScriptVariants) return;
+  el.parentElement.querySelectorAll('.var-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const scripts = currentScriptVariants;
+
+  if(canal === 'ligacao') {
+    const map = { abertura: scripts.ligacao.abertura, followup: scripts.ligacao.followup, objecao: scripts.ligacao.objecao };
+    document.getElementById('scriptLigacao').innerHTML = renderScriptBox('📞 Script de Ligação', el.textContent, map[variante], 'txtLigacao', 'Adapte o script ao seu estilo natural de conversa.');
+  } else if(canal === 'whatsapp') {
+    const map = { primeiro: scripts.whatsapp.primeiro, followup: scripts.whatsapp.followup, proposta: scripts.whatsapp.proposta };
+    document.getElementById('scriptWhatsapp').innerHTML = renderScriptBox('💬 Mensagem WhatsApp', el.textContent, map[variante], 'txtWA', 'Use negrito (*texto*) e emojis com moderação.');
+  } else if(canal === 'email') {
+    const map = {
+      cold: () => renderEmailBox(scripts.email.cold.assunto, scripts.email.cold.corpo, 'txtEmail'),
+      followup: () => renderEmailBox(scripts.email.followup.assunto, scripts.email.followup.corpo, 'txtEmail'),
+      proposta: () => renderEmailBox(scripts.email.proposta.assunto, scripts.email.proposta.corpo, 'txtEmail'),
+    };
+    document.getElementById('scriptEmail').innerHTML = map[variante]();
+  }
+}
+
+function copyScript(id, btn) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  const text = el.innerText || el.textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '✓ Copiado!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copiar'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function closeScriptsModal() {
+  document.getElementById('scriptsModal').classList.remove('open');
+  selectedMeetTime = null;
+}
+
+function toggleMeetingSection(el) {
+  const isSelected = el.classList.contains('selected');
+  const section = document.getElementById('meetingSectionCRM');
+  if(section) section.style.display = isSelected ? 'block' : 'none';
+}
+
+// Init
+updateCRMPanel();
+  verificarLogin();
+document.getElementById('statCRM').textContent = crmContacts.length;
+document.getElementById('crmBadge').textContent = crmContacts.length;
+</script>
+</body>
+</html>
